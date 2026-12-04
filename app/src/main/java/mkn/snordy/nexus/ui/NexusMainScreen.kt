@@ -22,6 +22,7 @@ import androidx.compose.material.icons.automirrored.filled.Logout
 import androidx.compose.material.icons.filled.Login
 import androidx.compose.material.icons.filled.Logout
 import androidx.compose.material.icons.filled.Menu
+import androidx.compose.material.icons.filled.Note
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -62,6 +63,8 @@ import mkn.snordy.nexus.viewModel.NexusViewModel
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun NexusMainScreen(
+    onNavigateToAuth: () -> Unit,
+    onNavigateToNote: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: NexusViewModel = viewModel()
 ) {
@@ -79,8 +82,6 @@ fun NexusMainScreen(
 
     val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
     val scope = rememberCoroutineScope()
-    var showAuthDialog by remember { mutableStateOf(false) }
-
     val permissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestMultiplePermissions()
     ) { permissions ->
@@ -123,17 +124,26 @@ fun NexusMainScreen(
                 )
                 HorizontalDivider()
 
-
                 NavigationDrawerItem(
                     label = { Text("Войти через Яндекс") },
                     icon = { Icon(Icons.Default.Login, contentDescription = null) },
                     selected = false,
                     onClick = {
                         scope.launch { drawerState.close() }
-                        showAuthDialog = true
+                        onNavigateToAuth()
                     },
                     modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding)
                 )
+                NavigationDrawerItem(
+                    label = { Text("Заметки") },
+                    icon = { Icon(Icons.Default.Note, contentDescription = null) },
+                    selected = false,
+                    onClick = {
+                        onNavigateToNote()
+                    },
+                    modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding)
+                )
+
 
                 NavigationDrawerItem(
                     label = { Text("Настройки") },
@@ -217,21 +227,6 @@ fun NexusMainScreen(
                         }
                     }
                 }
-            }
-        }
-    }
-    if (showAuthDialog) {
-        Dialog(
-            onDismissRequest = { showAuthDialog = false }
-        ) {
-            Surface(
-                shape = RoundedCornerShape(16.dp),
-                color = MaterialTheme.colorScheme.surface,
-                tonalElevation = 6.dp
-            ) {
-                AuthScreen(
-                    onDismiss = { showAuthDialog = false }
-                )
             }
         }
     }

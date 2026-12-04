@@ -25,6 +25,7 @@ import com.yandex.authsdk.YandexAuthOptions
 import com.yandex.authsdk.YandexAuthResult
 import com.yandex.authsdk.YandexAuthSdk
 import mkn.snordy.nexus.ui.NexusMainScreen
+import mkn.snordy.nexus.ui.navigation.AppNavigation
 import mkn.snordy.nexus.ui.theme.NexusTheme
 import mkn.snordy.nexus.viewModel.AuthState
 import mkn.snordy.nexus.viewModel.AuthViewModel
@@ -45,7 +46,7 @@ class MainActivity : ComponentActivity() {
         setContent {
             NexusTheme {
                 Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
-                    NexusMainScreen(modifier = Modifier.padding(innerPadding))
+                    AppNavigation(modifier = Modifier.padding(innerPadding))
                 }
             }
         }
