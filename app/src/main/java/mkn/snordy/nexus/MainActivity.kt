@@ -1,54 +1,69 @@
 package mkn.snordy.nexus
 
-import android.Manifest
-import android.content.pm.PackageManager
-import android.os.Build
+import android.content.Intent
 import android.os.Bundle
+import android.util.Log
 import androidx.activity.ComponentActivity
-import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.material3.*
-import androidx.compose.runtime.*
-import androidx.compose.ui.Alignment
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.unit.dp
-import androidx.core.content.ContextCompat
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.viewmodel.compose.viewModel
-import com.yandex.authsdk.YandexAuthLoginOptions
-import com.yandex.authsdk.YandexAuthOptions
-import com.yandex.authsdk.YandexAuthResult
-import com.yandex.authsdk.YandexAuthSdk
-import mkn.snordy.nexus.ui.NexusMainScreen
-import mkn.snordy.nexus.ui.navigation.AppNavigation
+import com.google.firebase.messaging.FirebaseMessaging
+import mkn.snordy.nexus.navigation.AppNavigation
+import mkn.snordy.nexus.notifications.NotificationRouter
 import mkn.snordy.nexus.ui.theme.NexusTheme
-import mkn.snordy.nexus.viewModel.AuthState
-import mkn.snordy.nexus.viewModel.AuthViewModel
-import mkn.snordy.nexus.viewModel.NexusViewModel
 
 data class NexusUiState(
     val isStopped: Boolean = false,
     val isLoading: Boolean = false,
     val isListening: Boolean = false,
     val isExecuting: Boolean = false,
-    val error: String? =null
+    val error: String? = null
 )
 
 class MainActivity : ComponentActivity() {
+    private var notificationRoute by mutableStateOf<String?>(null)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        notificationRoute =
+            NotificationRouter.routeFromIntent(intent)
         setContent {
             NexusTheme {
                 Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
-                    AppNavigation(modifier = Modifier.padding(innerPadding))
+                    AppNavigation(
+                        modifier = Modifier.padding(innerPadding),
+                        notificationRoute =
+                            notificationRoute,
+                        onNotificationRouteHandled = {
+                            notificationRoute = null
+                        })
+
+                    FirebaseMessaging.getInstance().token
+                        .addOnCompleteListener { task ->
+                            if (!task.isSuccessful) {
+                                Log.e("NexusFCM", "Token retrieval failed", task.exception)
+                                return@addOnCompleteListener
+                            }
+
+                            val token = task.result
+                            Log.d("NexusFCM", "FCM Token: $token")
+                        }
+
                 }
             }
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        notificationRoute =
+            NotificationRouter.routeFromIntent(intent)
     }
 }

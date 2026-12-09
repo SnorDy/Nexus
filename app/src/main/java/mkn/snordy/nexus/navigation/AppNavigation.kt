@@ -1,6 +1,7 @@
-package mkn.snordy.nexus.ui.navigation
+package mkn.snordy.nexus.navigation
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -18,8 +19,22 @@ sealed class Screen(val route: String) {
 }
 
 @Composable
-fun AppNavigation(modifier: Modifier) {
+fun AppNavigation(
+    modifier: Modifier,
+    notificationRoute: String? = null,
+    onNotificationRouteHandled: () -> Unit = {}
+) {
     val navController = rememberNavController()
+
+    LaunchedEffect(notificationRoute) {
+        notificationRoute?.let { route ->
+            navController.navigate(route) {
+                launchSingleTop = true
+            }
+            onNotificationRouteHandled()
+        }
+    }
+
     NavHost(
         modifier = modifier,
         navController = navController,
@@ -30,7 +45,7 @@ fun AppNavigation(modifier: Modifier) {
                 navController.navigate(
                     Screen.Auth.route
                 )
-            }, onNavigateToNote = {navController.navigate(Screen.Note.route)})
+            }, onNavigateToNote = { navController.navigate(Screen.Note.route) })
         }
         dialog(Screen.Auth.route) { AuthScreen(onBack = { navController.popBackStack() }) }
         composable(Screen.Note.route) { NoteScreen(onBack = { navController.popBackStack() }) }
