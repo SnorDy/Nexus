@@ -7,7 +7,6 @@ enum class NexusEventType(
     SYNC_FAILED(NotificationChannels.SYSTEM),
     TASK_COMPLETED(NotificationChannels.GENERAL),
     NEW_DEVICE(NotificationChannels.SYSTEM),
-    FEATURE_UPDATE(NotificationChannels.GENERAL),
     GENERAL(NotificationChannels.GENERAL);
 
     companion object {

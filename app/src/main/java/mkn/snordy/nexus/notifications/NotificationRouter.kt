@@ -23,7 +23,6 @@ object NotificationRouter {
                 NexusEventType.SYNC_FAILED,
                 NexusEventType.TASK_COMPLETED,
                 NexusEventType.NEW_DEVICE,
-                NexusEventType.FEATURE_UPDATE,
                 NexusEventType.GENERAL -> Screen.Main.route
             }
         }
