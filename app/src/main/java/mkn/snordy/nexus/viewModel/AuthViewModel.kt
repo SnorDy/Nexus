@@ -2,61 +2,79 @@ package mkn.snordy.nexus.viewModel
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import kotlinx.coroutines.Dispatchers
+import io.github.jan.supabase.auth.auth
+import io.github.jan.supabase.auth.providers.builtin.Email
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
-import okhttp3.OkHttpClient
-import okhttp3.Request
-import org.json.JSONObject
+import mkn.snordy.nexus.data.remote.SupabaseClientProvider
 
 sealed interface AuthState {
     data object Idle : AuthState
     data object Loading : AuthState
-    data class Success(val userName: String, val email: String?) : AuthState
-    data class Error(val message: String) : AuthState
+
+    data class Success(
+        val userName: String,
+        val email: String?
+    ) : AuthState
+
+    data class EmailConfirmation(
+        val email: String
+    ) : AuthState
+
+    data class Error(
+        val message: String
+    ) : AuthState
 }
 
 class AuthViewModel : ViewModel() {
     private val _authState = MutableStateFlow<AuthState>(AuthState.Idle)
     val authState = _authState.asStateFlow()
-    private val client = OkHttpClient()
+    private val supabase = SupabaseClientProvider.client
 
-    fun handleYandexResult(token: String) {
+    fun signUp(email: String, password: String) {
         viewModelScope.launch {
             _authState.value = AuthState.Loading
+
             try {
-                val (name, email) = fetchUserInfo(token)
-                _authState.value = AuthState.Success(userName = name, email = email)
+                supabase.auth.signUpWith(Email) {
+                    this.email = email.trim()
+                    this.password = password
+                }
+
+                _authState.value =
+                    AuthState.EmailConfirmation(email.trim())
+
             } catch (e: Exception) {
-                _authState.value = AuthState.Error(e.message ?: "Ошибка получения данных")
+                _authState.value = AuthState.Error(
+                    e.message ?: "Ошибка регистрации"
+                )
             }
         }
     }
 
-    private suspend fun fetchUserInfo(token: String): Pair<String, String?> =
-        withContext(Dispatchers.IO) {
-            val request = Request.Builder()
-                .url("https://login.yandex.ru/info?format=json")
-                .header("Authorization", "OAuth $token")
-                .build()
 
-            client.newCall(request).execute().use { response ->
-                if (!response.isSuccessful) throw Exception("Ошибка сервера Яндекса: ${response.code}")
+    fun signIn(email: String, password: String) {
+        viewModelScope.launch {
+            _authState.value = AuthState.Loading
 
-                val body = response.body?.string() ?: throw Exception("Пустой ответ")
-                val json = JSONObject(body)
+            try {
+                supabase.auth.signInWith(Email) {
+                    this.email = email.trim()
+                    this.password = password
+                }
 
-                val firstName = json.optString("login", "Пользователь")
-                val email = json.optString("default_email").takeIf { it.isNotBlank() }
+                _authState.value = AuthState.Success(
+                    userName = email.substringBefore("@"),
+                    email = email
+                )
 
-                firstName to email
+            } catch (e: Exception) {
+                _authState.value = AuthState.Error(
+                    e.message ?: "Ошибка авторизации"
+                )
             }
         }
-
-    fun handleError(exception: Throwable) {
-        _authState.value = AuthState.Error(exception.message ?: "Неизвестная ошибка")
     }
 
     fun resetState() {
