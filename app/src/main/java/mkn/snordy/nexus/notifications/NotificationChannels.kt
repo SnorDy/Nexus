@@ -11,8 +11,6 @@ object NotificationChannels {
     const val SYSTEM = "system_channel"
 
     fun create(context: Context) {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
-
         val generalChannel = NotificationChannel(
             GENERAL,
             "События Nexus",

@@ -2,6 +2,7 @@ package mkn.snordy.nexus.data.remote
 
 import io.github.jan.supabase.createSupabaseClient
 import io.github.jan.supabase.auth.Auth
+import io.github.jan.supabase.postgrest.Postgrest
 
 object SupabaseClientProvider {
 
@@ -13,5 +14,6 @@ object SupabaseClientProvider {
         supabaseKey = SUPABASE_KEY
     ) {
         install(Auth)
+        install(Postgrest)
     }
 }

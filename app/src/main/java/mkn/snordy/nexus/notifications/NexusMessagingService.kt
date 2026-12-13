@@ -11,9 +11,6 @@ class NexusMessagingService : FirebaseMessagingService() {
     override fun onNewToken(token: String) {
         super.onNewToken(token)
         Log.d("NexusFCM", "New FCM token: $token")
-
-        // Позже здесь будем отправлять токен на backend,
-        // чтобы привязать устройство к аккаунту пользователя.
     }
 
     @RequiresPermission(Manifest.permission.POST_NOTIFICATIONS)
