@@ -29,7 +29,10 @@ class DeviceRegistration(
 ) {
     suspend fun register(userId: String) {
         val token = FirebaseMessaging.getInstance().token.await()
+        register(userId, token)
+    }
 
+    suspend fun register(userId: String, token: String) {
         val deviceName = "${Build.MANUFACTURER} ${Build.MODEL}"
 
         val device = UserDevice(
@@ -41,6 +44,17 @@ class DeviceRegistration(
 
         supabase.from("user_devices").upsert(device) {
             onConflict = "fcm_token"
+        }
+    }
+
+    suspend fun unregister(userId: String) {
+        val token = FirebaseMessaging.getInstance().token.await()
+
+        supabase.from("user_devices").delete {
+            filter {
+                eq("user_id", userId)
+                eq("fcm_token", token)
+            }
         }
     }
 }

@@ -59,6 +59,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import kotlinx.coroutines.launch
 import mkn.snordy.nexus.viewModel.NexusViewModel
+import androidx.core.net.toUri
+import mkn.snordy.nexus.viewModel.AuthState
+import mkn.snordy.nexus.viewModel.AuthViewModel
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -66,16 +69,18 @@ fun NexusMainScreen(
     onNavigateToAuth: () -> Unit,
     onNavigateToNote: () -> Unit,
     modifier: Modifier = Modifier,
-    viewModel: NexusViewModel = viewModel()
+    viewModel: NexusViewModel = viewModel(),
+    authViewModel: AuthViewModel
 ) {
     val context = LocalContext.current
+    val authState by authViewModel.authState.collectAsStateWithLifecycle()
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
 
     if (!Settings.canDrawOverlays(context)) {
         context.startActivity(
             Intent(
                 Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
-                Uri.parse("package:${context.packageName}")
+                "package:${context.packageName}".toUri()
             )
         )
     }
@@ -97,9 +102,7 @@ fun NexusMainScreen(
     }
     val checkPermissionsAndStart = {
         val permissionsToRequest = mutableListOf(Manifest.permission.RECORD_AUDIO)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            permissionsToRequest.add(Manifest.permission.POST_NOTIFICATIONS)
-        }
+        permissionsToRequest.add(Manifest.permission.POST_NOTIFICATIONS)
 
         val allGranted = permissionsToRequest.all {
             ContextCompat.checkSelfPermission(context, it) == PackageManager.PERMISSION_GRANTED
@@ -124,16 +127,58 @@ fun NexusMainScreen(
                 )
                 HorizontalDivider()
 
-                NavigationDrawerItem(
-                    label = { Text("Войти в профиль") },
-                    icon = { Icon(Icons.Default.Login, contentDescription = null) },
-                    selected = false,
-                    onClick = {
-                        scope.launch { drawerState.close() }
-                        onNavigateToAuth()
-                    },
-                    modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding)
-                )
+                when (val state = authState) {
+
+                    is AuthState.Success -> {
+                        Text(
+                            text = state.email ?: state.userName,
+                            modifier = Modifier.padding(16.dp),
+                            style = MaterialTheme.typography.titleSmall
+                        )
+
+                        NavigationDrawerItem(
+                            label = { Text("Выйти из аккаунта") },
+                            icon = {
+                                Icon(Icons.Default.Logout, contentDescription = null)
+                            },
+                            selected = false,
+                            onClick = {
+                                scope.launch {
+                                    drawerState.close()
+                                    authViewModel.signOut()
+                                }
+                            },
+                            modifier = Modifier.padding(
+                                NavigationDrawerItemDefaults.ItemPadding
+                            )
+                        )
+                    }
+
+                    AuthState.Idle -> {
+                        NavigationDrawerItem(
+                            label = { Text("Войти в аккаунт") },
+                            icon = {
+                                Icon(Icons.Default.Login, contentDescription = null)
+                            },
+                            selected = false,
+                            onClick = {
+                                scope.launch { drawerState.close() }
+                                onNavigateToAuth()
+                            },
+                            modifier = Modifier.padding(
+                                NavigationDrawerItemDefaults.ItemPadding
+                            )
+                        )
+                    }
+
+                    AuthState.CheckingSession,
+                    AuthState.Loading,
+                    is AuthState.EmailConfirmation,
+                    is AuthState.Error -> {
+
+                    }
+                }
+
                 NavigationDrawerItem(
                     label = { Text("Заметки") },
                     icon = { Icon(Icons.Default.Note, contentDescription = null) },

@@ -48,11 +48,15 @@ fun AppNavigation(
         startDestination = Screen.Main.route
     ) {
         composable(Screen.Main.route) {
-            NexusMainScreen(onNavigateToAuth = {
-                navController.navigate(
-                    Screen.Auth.route
-                )
-            }, onNavigateToNote = { navController.navigate(Screen.Note.route) })
+            NexusMainScreen(
+                onNavigateToAuth = {
+                    navController.navigate(
+                        Screen.Auth.route
+                    )
+                },
+                onNavigateToNote = { navController.navigate(Screen.Note.route) },
+                authViewModel = authViewModel
+            )
         }
         dialog(Screen.Auth.route) {
             AuthScreen(

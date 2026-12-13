@@ -135,6 +135,10 @@ fun AuthScreen(
                         Text("Продолжить")
                     }
                 }
+                is AuthState.CheckingSession -> {
+                    CircularProgressIndicator()
+                    Text("Проверка авторизации...")
+                }
 
                 is AuthState.Error -> {
                     Text(

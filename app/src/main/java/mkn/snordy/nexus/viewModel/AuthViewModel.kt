@@ -14,6 +14,7 @@ import mkn.snordy.nexus.data.remote.SupabaseClientProvider
 sealed interface AuthState {
     data object Idle : AuthState
     data object Loading : AuthState
+    data object CheckingSession : AuthState
 
     data class Success(
         val userName: String,
@@ -52,19 +53,28 @@ class AuthViewModel : ViewModel() {
 
     fun checkSession() {
         viewModelScope.launch {
-            val session = supabase.auth.currentSessionOrNull()
+            _authState.value = AuthState.CheckingSession
 
-            if (session != null) {
-                registerCurrentDevice()
+            try {
+                val session = supabase.auth.currentSessionOrNull()
 
-                val email = session.user?.email
+                if (session != null) {
+                    registerCurrentDevice()
 
-                _authState.value = AuthState.Success(
-                    userName = email?.substringBefore("@") ?: "Пользователь",
-                    email = email
+                    val email = session.user?.email
+
+                    _authState.value = AuthState.Success(
+                        userName = email?.substringBefore("@")
+                            ?: "Пользователь",
+                        email = email
+                    )
+                } else {
+                    _authState.value = AuthState.Idle
+                }
+            } catch (e: Exception) {
+                _authState.value = AuthState.Error(
+                    e.message ?: "Не удалось восстановить сессию"
                 )
-            } else {
-                _authState.value = AuthState.Idle
             }
         }
     }
@@ -111,6 +121,31 @@ class AuthViewModel : ViewModel() {
             } catch (e: Exception) {
                 _authState.value = AuthState.Error(
                     e.message ?: "Ошибка авторизации"
+                )
+            }
+        }
+    }
+
+
+    fun signOut() {
+        viewModelScope.launch {
+            _authState.value = AuthState.Loading
+
+            try {
+                val userId = supabase.auth.currentSessionOrNull()
+                    ?.user
+                    ?.id
+
+                if (userId != null) {
+                    deviceRegistration.unregister(userId)
+                }
+                supabase.auth.signOut()
+
+                _authState.value = AuthState.Idle
+
+            } catch (e: Exception) {
+                _authState.value = AuthState.Error(
+                    e.message ?: "Не удалось выйти из аккаунта"
                 )
             }
         }
