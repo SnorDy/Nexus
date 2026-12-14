@@ -5,6 +5,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.jan.supabase.auth.auth
 import io.github.jan.supabase.auth.providers.builtin.Email
+import io.github.jan.supabase.functions.functions
+import io.ktor.client.statement.bodyAsText
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
@@ -48,6 +50,21 @@ class AuthViewModel : ViewModel() {
             Log.d("NexusDevice", "Устройство зарегистрировано")
         } catch (e: Exception) {
             Log.e("NexusDevice", "Ошибка регистрации устройства", e)
+        }
+    }
+
+    fun testEdgeFunction() {
+        viewModelScope.launch {
+            try {
+                val response = supabase.functions.invoke(
+                    function = "send-notification"
+                )
+
+                Log.d("NexusFunction", response.bodyAsText())
+
+            } catch (e: Exception) {
+                Log.e("NexusFunction", "Ошибка вызова функции", e)
+            }
         }
     }
 

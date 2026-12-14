@@ -235,6 +235,18 @@ fun NexusMainScreen(
                 verticalArrangement = Arrangement.Center,
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
+
+                if (authState is AuthState.Success) {
+                    Button(
+                        onClick = {
+                            authViewModel.testEdgeFunction()
+                        }
+                    ) {
+                        Text("Тест Edge Function")
+                    }
+
+                    Spacer(modifier = Modifier.height(16.dp))
+                }
                 when {
                     uiState.isStopped -> {
                         Button(onClick = checkPermissionsAndStart) {

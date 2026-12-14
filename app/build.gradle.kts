@@ -3,6 +3,7 @@ plugins {
     alias(libs.plugins.kotlin.compose)
     kotlin("plugin.serialization") version "2.2.10"
     id("com.google.gms.google-services")
+
 }
 
 android {
@@ -43,6 +44,7 @@ android {
 dependencies {
     val nav_version = "2.10.2"
     implementation("io.github.jan-tennert.supabase:postgrest-kt")
+    implementation(libs.supabase.functions)
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-play-services:1.10.2")
     implementation(
 
