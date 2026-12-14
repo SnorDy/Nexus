@@ -1,17 +1,41 @@
 package mkn.snordy.nexus.viewModel
 
 import androidx.lifecycle.ViewModel
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.asStateFlow
+import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+import mkn.snordy.nexus.data.notes.NoteEntity
+import mkn.snordy.nexus.data.notes.NoteRepository
 
-class NoteViewModel : ViewModel() {
+class NoteViewModel(
+    private val repository: NoteRepository
+) : ViewModel() {
 
-    private val _notes = MutableStateFlow<List<Note>>(emptyList())
-    val notes = _notes.asStateFlow()
+    val notes: StateFlow<List<NoteEntity>> =
+        repository.getAllNotes()
+            .stateIn(
+                scope = viewModelScope,
+                started = SharingStarted.WhileSubscribed(5000),
+                initialValue = emptyList()
+            )
 
     fun addNote(title: String, content: String) {
-        if (title.isBlank() && content.isBlank()) return
-        val newNote = Note(title, content)
-        _notes.value += newNote
+        viewModelScope.launch {
+            repository.addNote(title, content)
+        }
+    }
+
+    fun deleteNote(note: NoteEntity) {
+        viewModelScope.launch {
+            repository.deleteNote(note)
+        }
+    }
+
+    fun deleteNoteById(noteId: Int) {
+        viewModelScope.launch {
+            repository.deleteNoteById(noteId)
+        }
     }
 }

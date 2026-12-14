@@ -32,6 +32,9 @@ import kotlinx.coroutines.launch
 import mkn.snordy.nexus.commands.CommandResult
 import mkn.snordy.nexus.commands.CommandRouter
 import mkn.snordy.nexus.commands.NexusCommands
+import mkn.snordy.nexus.data.notes.DatabaseProvider
+import mkn.snordy.nexus.data.notes.NoteRepository
+import mkn.snordy.nexus.notes.NoteCreationSession
 
 
 class NexusListenService : Service() {
@@ -40,16 +43,48 @@ class NexusListenService : Service() {
     private var listenJob: Job? = null
     private var resetJob: Job? = null
 
+    @Volatile
+    private var conversationActive = false
+    private lateinit var noteCreationSession: NoteCreationSession
+
     private lateinit var router: CommandRouter
 
-    private var wakeLock: PowerManager.WakeLock? = null //эта штука будет периодически пинать процессор, чтобы в спящем режиме он не погрузился в глубокий сон и все еще обрабатывал команды
+    private var wakeLock: PowerManager.WakeLock? =
+        null //эта штука будет периодически пинать процессор, чтобы в спящем режиме он не погрузился в глубокий сон и все еще обрабатывал команды
 
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onCreate() {
         super.onCreate()
         createChannel()
-        router = NexusCommands.createRouter(applicationContext)
+
+        val database = DatabaseProvider.getDatabase(applicationContext)
+        val repository = NoteRepository(database.noteDao())
+
+        noteCreationSession = NoteCreationSession(
+            repository = repository,
+            scope = scope,
+            speak = { message ->
+                Log.d("Nexus Speech", message)
+                NexusState.setResult(message)
+            },
+            onActiveChanged = { active ->
+                conversationActive = active
+
+                if (active) {
+                    resetJob?.cancel()
+                    NexusState.set(NexusStatus.WakeDetected)
+                } else {
+                    NexusState.set(NexusStatus.Listening)
+                }
+            },
+            onFinished = { message ->
+                NexusState.setResult(message)
+                Log.d("Nexus Note", message)
+            }
+        )
+
+        router = NexusCommands.createRouter(applicationContext, noteCreationSession)
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -177,9 +212,10 @@ class NexusListenService : Service() {
 
 
     private val listener = object : NexusListener {
+
         override fun onWakeOnly() {
             NexusState.set(NexusStatus.WakeDetected)
-            scheduleReset(5500)          // окно ожидания команды в конвейере
+            scheduleReset(5500)
         }
 
         override fun onCommand(text: String) {
@@ -187,6 +223,15 @@ class NexusListenService : Service() {
             NexusState.setCommand(text)
             handleCommand(text)
             scheduleReset(1500)
+        }
+
+        override fun isConversationActive(): Boolean {
+            return conversationActive
+        }
+
+        override fun onConversationSpeech(text: String) {
+            Log.d("Nexus", "Conversation speech: $text")
+            noteCreationSession.acceptSpeech(text)
         }
     }
 

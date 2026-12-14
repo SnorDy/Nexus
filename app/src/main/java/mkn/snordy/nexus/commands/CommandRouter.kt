@@ -3,6 +3,7 @@ package mkn.snordy.nexus.commands
 import android.content.Context
 import android.util.Log
 import kotlinx.coroutines.CancellationException
+import mkn.snordy.nexus.notes.NoteCreationSession
 
 class CommandRouter(
     private val parsers: List<IntentParser>,
@@ -27,15 +28,23 @@ class CommandRouter(
         }
     }
 }
+
 object NexusCommands {
-    fun createRouter(context: Context): CommandRouter {
+
+    fun createRouter(
+        context: Context,
+        noteCreationSession: NoteCreationSession
+    ): CommandRouter {
+
         val apps = AppRepository(context)
+
         return CommandRouter(
             parsers = listOf(
                 RuleBasedIntentParser(),
             ),
             handlers = listOf(
                 OpenAppHandler(context, apps),
+                CreateNoteHandler(noteCreationSession),
             ),
         )
     }

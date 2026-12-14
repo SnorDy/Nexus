@@ -20,6 +20,12 @@ import kotlinx.coroutines.launch
 interface NexusListener {
     fun onWakeOnly()                    // слово сказано, команды в этой же фразе нет
     fun onCommand(text: String)         // готовая команда
+
+
+    fun isConversationActive(): Boolean // проверяем, ожидает ли Nexus продолжение диалога.
+
+
+    fun onConversationSpeech(text: String)// передаём распознанную фразу в активный диалог.
 }
 
 class VadAsrPipeline(
@@ -67,7 +73,8 @@ class VadAsrPipeline(
         )
     )
 
-    private val segments = Channel<FloatArray>(capacity = 4, onBufferOverflow = BufferOverflow.DROP_OLDEST)
+    private val segments =
+        Channel<FloatArray>(capacity = 4, onBufferOverflow = BufferOverflow.DROP_OLDEST)
     private var commandWindowUntil = 0L
 
     private val worker = scope.launch(Dispatchers.Default) {
@@ -85,18 +92,29 @@ class VadAsrPipeline(
     }
 
     private fun handle(samples: FloatArray) {
-        if (samples.size < SR * 0.4) return              // слишком коротко
+        if (samples.size < SR * 0.4) return
+
         val text = transcribe(samples).trim()
         if (text.isEmpty()) return
+
         Log.d("Nexus", "ASR: $text")
 
+        // если активен многошаговый диалог, передаём ему любую распознанную фразу.
+        if (listener.isConversationActive()) {
+            listener.onConversationSpeech(text)
+            return
+        }
+
         val now = SystemClock.elapsedRealtime()
-        if (now < commandWindowUntil) {                  // ждали команду после "Нексус"
+
+        if (now < commandWindowUntil) {
             commandWindowUntil = 0
             listener.onCommand(text)
             return
         }
-        val rest = WakeWordMatcher.match(text) ?: return // слова нет, фраза просто выбрасывается
+
+        val rest = WakeWordMatcher.match(text) ?: return
+
         if (rest.isBlank()) {
             commandWindowUntil = now + COMMAND_WINDOW_MS
             listener.onWakeOnly()

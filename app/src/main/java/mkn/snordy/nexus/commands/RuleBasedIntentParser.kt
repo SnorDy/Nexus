@@ -5,6 +5,14 @@ class RuleBasedIntentParser : IntentParser {
     private class Rule(val intent: String, val regex: Regex, val slotNames: List<String>)
 
     private val rules: List<Rule> = listOf(
+        Rule(
+            intent = "create_note",
+            regex = Regex(
+                "^(?:пожалуйста\\s+)?(?:создай|создать|запиши|записать|добавь|добавить)\\s+(?:мне\\s+)?заметку$|" +
+                        "^(?:сохрани|сохранить)\\s+(?:мне\\s+)?мысль$"
+            ),
+            slotNames = emptyList(),
+        ),
 
         // "открой ютуб", "запусти приложение телеграм", "пожалуйста открой камеру"
         Rule(
