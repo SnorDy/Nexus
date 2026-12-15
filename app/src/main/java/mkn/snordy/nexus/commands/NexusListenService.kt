@@ -1,5 +1,6 @@
 package mkn.snordy.nexus
 
+import NoteCreationSession
 import android.Manifest
 import android.annotation.SuppressLint
 import android.app.Notification
@@ -20,6 +21,8 @@ import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
+import com.k2fsa.sherpa.onnx.VersionInfo
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -34,7 +37,6 @@ import mkn.snordy.nexus.commands.CommandRouter
 import mkn.snordy.nexus.commands.NexusCommands
 import mkn.snordy.nexus.data.notes.DatabaseProvider
 import mkn.snordy.nexus.data.notes.NoteRepository
-import mkn.snordy.nexus.notes.NoteCreationSession
 
 
 class NexusListenService : Service() {
@@ -45,7 +47,16 @@ class NexusListenService : Service() {
 
     @Volatile
     private var conversationActive = false
+
+    @Volatile
+    private var isSpeaking = false
+
     private lateinit var noteCreationSession: NoteCreationSession
+
+    @Volatile
+    private var speechOutput: NexusSpeechOutput? = null
+
+    private val speechOutputReady = CompletableDeferred<Unit>()
 
     private lateinit var router: CommandRouter
 
@@ -57,7 +68,17 @@ class NexusListenService : Service() {
     override fun onCreate() {
         super.onCreate()
         createChannel()
+        scope.launch(Dispatchers.IO) {
+            try {
+                speechOutput = NexusSpeechOutput(applicationContext)
+                speechOutputReady.complete(Unit)
 
+                Log.d("Nexus Speech", "TTS модель загружена")
+            } catch (e: Exception) {
+                Log.e("Nexus Speech", "Ошибка загрузки TTS", e)
+                speechOutputReady.completeExceptionally(e)
+            }
+        }
         val database = DatabaseProvider.getDatabase(applicationContext)
         val repository = NoteRepository(database.noteDao())
 
@@ -67,6 +88,8 @@ class NexusListenService : Service() {
             speak = { message ->
                 Log.d("Nexus Speech", message)
                 NexusState.setResult(message)
+                scope.launch { speakMessage(message) }
+
             },
             onActiveChanged = { active ->
                 conversationActive = active
@@ -81,6 +104,8 @@ class NexusListenService : Service() {
             onFinished = { message ->
                 NexusState.setResult(message)
                 Log.d("Nexus Note", message)
+                scope.launch { speakMessage(message) }
+
             }
         )
 
@@ -115,6 +140,29 @@ class NexusListenService : Service() {
         }
         startListening()
         return START_NOT_STICKY
+    }
+
+    private suspend fun speakMessage(message: String) {
+        if (message.isBlank()) return
+
+        try {
+            speechOutputReady.await()
+
+            val output = speechOutput ?: return
+
+            isSpeaking = true
+
+            try {
+                delay(200)
+                output.speak(message)
+                delay(300)
+            } finally {
+                isSpeaking = false
+            }
+
+        } catch (e: Exception) {
+            Log.e("Nexus Speech", "Ошибка озвучивания", e)
+        }
     }
 
     private fun startListening() {
@@ -198,7 +246,9 @@ class NexusListenService : Service() {
                     read += n
                 }
                 if (read < frame) break
-                pipeline.feed(buf)
+                if (!isSpeaking) {
+                    pipeline.feed(buf)
+                }
                 frames++
             }
         } catch (e: Exception) {
@@ -238,15 +288,28 @@ class NexusListenService : Service() {
 
     private fun handleCommand(text: String) {
         scope.launch {
-            val result = router.process(text)
-            val msg = when (result) {
-                is CommandResult.Success -> result.message
-                is CommandResult.Failure -> result.message
-                is CommandResult.NeedsClarification -> result.question
+            try {
+                val result = router.process(text)
+
+                val msg = when (result) {
+                    is CommandResult.Success -> result.message
+                    is CommandResult.Failure -> result.message
+                    is CommandResult.NeedsClarification -> result.question
+                }
+                if (!conversationActive) {
+                    speakMessage(msg)
+                }
+
+                NexusState.setResult(msg)
+
+                Log.d("RESULT", "result: $msg")
+
+
+            } catch (e: Exception) {
+                Log.e("Nexus Speech", "Ошибка обработки команды или озвучивания", e)
             }
-            NexusState.setResult(msg)
-            Log.d("RESULT", "result: $msg")
         }
+
         Log.d("CMD", "command: $text")
     }
 
@@ -270,6 +333,7 @@ class NexusListenService : Service() {
 
     override fun onDestroy() {
         stopListening()
+        speechOutput?.release()
         scope.cancel()
         super.onDestroy()
     }

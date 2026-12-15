@@ -1,4 +1,4 @@
-package mkn.snordy.nexus.notes
+
 
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope

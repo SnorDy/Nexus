@@ -1,9 +1,9 @@
 package mkn.snordy.nexus.commands
 
+import NoteCreationSession
 import android.content.Context
 import android.util.Log
 import kotlinx.coroutines.CancellationException
-import mkn.snordy.nexus.notes.NoteCreationSession
 
 class CommandRouter(
     private val parsers: List<IntentParser>,
