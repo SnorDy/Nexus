@@ -1,6 +1,8 @@
 package mkn.snordy.nexus.viewModel
 
+import android.app.Application
 import android.util.Log
+import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.jan.supabase.auth.auth
@@ -10,7 +12,10 @@ import io.ktor.client.statement.bodyAsText
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import mkn.snordy.nexus.data.notes.DatabaseProvider
+import mkn.snordy.nexus.data.notes.NoteRepository
 import mkn.snordy.nexus.data.remote.DeviceRegistration
+import mkn.snordy.nexus.data.remote.NoteRemoteRepository
 import mkn.snordy.nexus.data.remote.SupabaseClientProvider
 
 sealed interface AuthState {
@@ -32,11 +37,28 @@ sealed interface AuthState {
     ) : AuthState
 }
 
-class AuthViewModel : ViewModel() {
+class AuthViewModel(application: Application) : AndroidViewModel(application) {
     private val _authState = MutableStateFlow<AuthState>(AuthState.Idle)
+
     val authState = _authState.asStateFlow()
     private val supabase = SupabaseClientProvider.client
     private val deviceRegistration = DeviceRegistration(supabase)
+
+    private val noteRepository = NoteRepository(
+        DatabaseProvider.getDatabase(application).noteDao()
+    )
+
+    private val noteRemoteRepository = NoteRemoteRepository(supabase)
+
+    private suspend fun syncNotes(userId: String) {
+        try {
+            noteRepository.syncLocalNotes(userId, noteRemoteRepository)
+
+            Log.d("NexusSync", "Заметки успешно синхронизированы")
+        } catch (e: Exception) {
+            Log.e("NexusSync", "Ошибка синхронизации заметок", e)
+        }
+    }
 
     private suspend fun registerCurrentDevice() {
         try {
@@ -53,21 +75,6 @@ class AuthViewModel : ViewModel() {
         }
     }
 
-    fun testEdgeFunction() {
-        viewModelScope.launch {
-            try {
-                val response = supabase.functions.invoke(
-                    function = "send-notification"
-                )
-
-                Log.d("NexusFunction", response.bodyAsText())
-
-            } catch (e: Exception) {
-                Log.e("NexusFunction", "Ошибка вызова функции", e)
-            }
-        }
-    }
-
     fun checkSession() {
         viewModelScope.launch {
             _authState.value = AuthState.CheckingSession
@@ -77,6 +84,11 @@ class AuthViewModel : ViewModel() {
 
                 if (session != null) {
                     registerCurrentDevice()
+                    val userId = session.user?.id
+
+                    if (userId != null) {
+                        syncNotes(userId)
+                    }
 
                     val email = session.user?.email
 
@@ -130,6 +142,14 @@ class AuthViewModel : ViewModel() {
 
                 registerCurrentDevice()
 
+                val userId = supabase.auth.currentSessionOrNull()
+                    ?.user
+                    ?.id
+
+                if (userId != null) {
+                    syncNotes(userId)
+                }
+
                 _authState.value = AuthState.Success(
                     userName = email.substringBefore("@"),
                     email = email
@@ -154,19 +174,22 @@ class AuthViewModel : ViewModel() {
                     ?.id
 
                 if (userId != null) {
+                    syncNotes(userId)
                     deviceRegistration.unregister(userId)
                 }
                 supabase.auth.signOut()
-
                 _authState.value = AuthState.Idle
 
             } catch (e: Exception) {
+                Log.e("NexusAuth", "Ошибка при выходе из аккаунта", e)
+
                 _authState.value = AuthState.Error(
                     e.message ?: "Не удалось выйти из аккаунта"
                 )
             }
         }
     }
+
 
     fun resetState() {
         _authState.value = AuthState.Idle

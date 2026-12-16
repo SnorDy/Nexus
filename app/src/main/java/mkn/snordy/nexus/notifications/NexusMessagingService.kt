@@ -3,6 +3,9 @@ package mkn.snordy.nexus.notifications
 import android.Manifest
 import android.util.Log
 import androidx.annotation.RequiresPermission
+import androidx.work.ExistingWorkPolicy
+import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.WorkManager
 import com.google.firebase.messaging.FirebaseMessagingService
 import com.google.firebase.messaging.RemoteMessage
 import io.github.jan.supabase.auth.auth
@@ -11,6 +14,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
+import mkn.snordy.nexus.data.notes.NoteSyncWorker
 import mkn.snordy.nexus.data.remote.DeviceRegistration
 import mkn.snordy.nexus.data.remote.SupabaseClientProvider
 
@@ -40,7 +44,10 @@ class NexusMessagingService : FirebaseMessagingService() {
 
                     Log.d("NexusFCM", "Device token updated in Supabase")
                 } else {
-                    Log.d("NexusFCM", "No authenticated user, token will be registered later")
+                    Log.d(
+                        "NexusFCM",
+                        "No authenticated user, token will be registered later"
+                    )
                 }
 
             } catch (e: Exception) {
@@ -49,17 +56,14 @@ class NexusMessagingService : FirebaseMessagingService() {
         }
     }
 
-    override fun onDestroy() {
-        serviceScope.cancel()
-        super.onDestroy()
-    }
-
     @RequiresPermission(Manifest.permission.POST_NOTIFICATIONS)
     override fun onMessageReceived(message: RemoteMessage) {
         super.onMessageReceived(message)
 
         Log.d("NexusFCM", "Message received: ${message.data}")
+
         val data = message.data
+
         val event = NexusEvent(
             id = data["id"] ?: System.currentTimeMillis().toString(),
             type = NexusEventType.from(data["type"]),
@@ -70,9 +74,33 @@ class NexusMessagingService : FirebaseMessagingService() {
                 ?: System.currentTimeMillis()
         )
 
+        if (event.type == NexusEventType.NOTES_CHANGED) {
+            startNoteSync()
+            return
+        }
+
         NexusNotificationManager.show(
             context = this,
-            event = event,
+            event = event
         )
+    }
+
+    private fun startNoteSync() {
+        val syncRequest = OneTimeWorkRequestBuilder<NoteSyncWorker>()
+            .build()
+
+        WorkManager.getInstance(applicationContext)
+            .enqueueUniqueWork(
+                "notes_sync",
+                ExistingWorkPolicy.KEEP,
+                syncRequest
+            )
+
+        Log.d("NexusFCM", "Note synchronization scheduled")
+    }
+
+    override fun onDestroy() {
+        serviceScope.cancel()
+        super.onDestroy()
     }
 }

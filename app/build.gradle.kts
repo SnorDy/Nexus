@@ -53,6 +53,7 @@ dependencies {
     )
     implementation(libs.androidx.room.runtime)
     ksp(libs.androidx.room.compiler)
+    implementation("androidx.work:work-runtime-ktx:2.12.0")
     implementation("com.github.csukuangfj.piper-phonemize:piper-phonemize:v1.6.1")
     implementation("io.github.jan-tennert.supabase:auth-kt")
     implementation("io.ktor:ktor-client-android:3.0.3")

@@ -1,4 +1,3 @@
-
 package mkn.snordy.nexus.notifications
 
 import android.content.Intent
@@ -23,6 +22,7 @@ object NotificationRouter {
                 NexusEventType.SYNC_FAILED,
                 NexusEventType.TASK_COMPLETED,
                 NexusEventType.NEW_DEVICE,
+                NexusEventType.NOTES_CHANGED,
                 NexusEventType.GENERAL -> Screen.Main.route
             }
         }

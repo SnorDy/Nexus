@@ -1,4 +1,3 @@
-
 package mkn.snordy.nexus.notifications
 
 import android.Manifest

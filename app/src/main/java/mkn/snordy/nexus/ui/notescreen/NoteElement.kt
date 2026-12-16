@@ -1,4 +1,3 @@
-
 package mkn.snordy.nexus.ui.notescreen
 
 import androidx.compose.foundation.clickable
