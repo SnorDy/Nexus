@@ -7,7 +7,6 @@ import androidx.work.WorkerParameters
 import io.github.jan.supabase.auth.auth
 import mkn.snordy.nexus.data.remote.NoteRemoteRepository
 import mkn.snordy.nexus.data.remote.SupabaseClientProvider
-import mkn.snordy.nexus.data.notes.DatabaseProvider
 
 class NoteSyncWorker(
     context: Context,

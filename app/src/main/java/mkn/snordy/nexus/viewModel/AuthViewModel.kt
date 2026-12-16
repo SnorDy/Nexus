@@ -3,15 +3,15 @@ package mkn.snordy.nexus.viewModel
 import android.app.Application
 import android.util.Log
 import androidx.lifecycle.AndroidViewModel
-import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.jan.supabase.auth.auth
 import io.github.jan.supabase.auth.providers.builtin.Email
 import io.github.jan.supabase.functions.functions
-import io.ktor.client.statement.bodyAsText
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonObject
 import mkn.snordy.nexus.data.notes.DatabaseProvider
 import mkn.snordy.nexus.data.notes.NoteRepository
 import mkn.snordy.nexus.data.remote.DeviceRegistration
@@ -38,9 +38,10 @@ sealed interface AuthState {
 }
 
 class AuthViewModel(application: Application) : AndroidViewModel(application) {
-    private val _authState = MutableStateFlow<AuthState>(AuthState.Idle)
 
+    private val _authState = MutableStateFlow<AuthState>(AuthState.Idle)
     val authState = _authState.asStateFlow()
+
     private val supabase = SupabaseClientProvider.client
     private val deviceRegistration = DeviceRegistration(supabase)
 
@@ -50,13 +51,19 @@ class AuthViewModel(application: Application) : AndroidViewModel(application) {
 
     private val noteRemoteRepository = NoteRemoteRepository(supabase)
 
-    private suspend fun syncNotes(userId: String) {
-        try {
+    private suspend fun syncNotes(userId: String): Boolean {
+        return try {
             noteRepository.syncLocalNotes(userId, noteRemoteRepository)
-
             Log.d("NexusSync", "Заметки успешно синхронизированы")
+            true
         } catch (e: Exception) {
             Log.e("NexusSync", "Ошибка синхронизации заметок", e)
+            sendEvent(
+                type = "SYNC_FAILED",
+                title = "Nexus",
+                body = "Не удалось синхронизировать заметки. Проверьте подключение к интернету."
+            )
+            false
         }
     }
 
@@ -75,6 +82,28 @@ class AuthViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    private suspend fun sendEvent(
+        type: String,
+        title: String,
+        body: String
+    ) {
+        try {
+            supabase.functions.invoke(
+                function = "send-notification",
+                body = buildJsonObject {
+                    put("type", JsonPrimitive(type))
+                    put("title", JsonPrimitive(title))
+                    put("body", JsonPrimitive(body))
+                    put("target", JsonPrimitive("main"))
+                }
+            )
+
+            Log.d("NexusNotification", "Отправлено событие: $type")
+        } catch (e: Exception) {
+            Log.e("NexusNotification", "Ошибка отправки события: $type", e)
+        }
+    }
+
     fun checkSession() {
         viewModelScope.launch {
             _authState.value = AuthState.CheckingSession
@@ -84,6 +113,7 @@ class AuthViewModel(application: Application) : AndroidViewModel(application) {
 
                 if (session != null) {
                     registerCurrentDevice()
+
                     val userId = session.user?.id
 
                     if (userId != null) {
@@ -129,7 +159,6 @@ class AuthViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-
     fun signIn(email: String, password: String) {
         viewModelScope.launch {
             _authState.value = AuthState.Loading
@@ -147,7 +176,21 @@ class AuthViewModel(application: Application) : AndroidViewModel(application) {
                     ?.id
 
                 if (userId != null) {
-                    syncNotes(userId)
+                    sendEvent(
+                        type = "NEW_DEVICE",
+                        title = "Nexus",
+                        body = "Выполнен вход в аккаунт"
+                    )
+
+                    val syncSuccessful = syncNotes(userId)
+
+                    if (syncSuccessful) {
+                        sendEvent(
+                            type = "SYNC_COMPLETED",
+                            title = "Nexus",
+                            body = "Заметки успешно синхронизированы"
+                        )
+                    }
                 }
 
                 _authState.value = AuthState.Success(
@@ -163,7 +206,6 @@ class AuthViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-
     fun signOut() {
         viewModelScope.launch {
             _authState.value = AuthState.Loading
@@ -177,6 +219,7 @@ class AuthViewModel(application: Application) : AndroidViewModel(application) {
                     syncNotes(userId)
                     deviceRegistration.unregister(userId)
                 }
+
                 supabase.auth.signOut()
                 _authState.value = AuthState.Idle
 
@@ -189,7 +232,6 @@ class AuthViewModel(application: Application) : AndroidViewModel(application) {
             }
         }
     }
-
 
     fun resetState() {
         _authState.value = AuthState.Idle

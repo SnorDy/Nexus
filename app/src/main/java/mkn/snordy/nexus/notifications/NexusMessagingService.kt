@@ -3,7 +3,9 @@ package mkn.snordy.nexus.notifications
 import android.Manifest
 import android.util.Log
 import androidx.annotation.RequiresPermission
+import androidx.work.Constraints
 import androidx.work.ExistingWorkPolicy
+import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
 import com.google.firebase.messaging.FirebaseMessagingService
@@ -86,7 +88,12 @@ class NexusMessagingService : FirebaseMessagingService() {
     }
 
     private fun startNoteSync() {
+        val constraints = Constraints.Builder()
+            .setRequiredNetworkType(NetworkType.CONNECTED)
+            .build()
+
         val syncRequest = OneTimeWorkRequestBuilder<NoteSyncWorker>()
+            .setConstraints(constraints)
             .build()
 
         WorkManager.getInstance(applicationContext)

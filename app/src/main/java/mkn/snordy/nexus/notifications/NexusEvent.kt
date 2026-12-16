@@ -5,7 +5,6 @@ enum class NexusEventType(
 ) {
     SYNC_COMPLETED(NotificationChannels.GENERAL),
     SYNC_FAILED(NotificationChannels.SYSTEM),
-    TASK_COMPLETED(NotificationChannels.GENERAL),
     NEW_DEVICE(NotificationChannels.SYSTEM),
     NOTES_CHANGED(NotificationChannels.SYSTEM),
     GENERAL(NotificationChannels.GENERAL);
