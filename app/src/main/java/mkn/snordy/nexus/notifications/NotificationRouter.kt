@@ -20,7 +20,6 @@ object NotificationRouter {
             else -> when (NexusEventType.from(type)) {
                 NexusEventType.SYNC_COMPLETED,
                 NexusEventType.SYNC_FAILED,
-                NexusEventType.TASK_COMPLETED,
                 NexusEventType.NEW_DEVICE,
                 NexusEventType.NOTES_CHANGED,
                 NexusEventType.GENERAL -> Screen.Main.route

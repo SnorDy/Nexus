@@ -20,4 +20,24 @@ object NexusState {
 
     fun set(s: NexusStatus) { _status.value = s }
     fun setCommand(text: String) { _lastCommand.value = text }
+
+    private val _callPermissionRequest = MutableStateFlow<String?>(null)
+    val callPermissionRequest: StateFlow<String?> = _callPermissionRequest.asStateFlow()
+
+    private val _callPermissionResult = MutableStateFlow<Boolean?>(null)
+    val callPermissionResult: StateFlow<Boolean?> = _callPermissionResult.asStateFlow()
+
+    fun requestCallPermissions(contactName: String) {
+        _callPermissionResult.value = null
+        _callPermissionRequest.value = contactName
+    }
+
+    fun setCallPermissionResult(granted: Boolean) {
+        _callPermissionResult.value = granted
+    }
+
+    fun clearCallPermissionRequest() {
+        _callPermissionRequest.value = null
+        _callPermissionResult.value = null
+    }
 }

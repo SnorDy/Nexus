@@ -32,6 +32,7 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import mkn.snordy.nexus.commands.CallContactHandler
 import mkn.snordy.nexus.commands.CommandResult
 import mkn.snordy.nexus.commands.CommandRouter
 import mkn.snordy.nexus.commands.NexusCommands
@@ -59,6 +60,7 @@ class NexusListenService : Service() {
     private val speechOutputReady = CompletableDeferred<Unit>()
 
     private lateinit var router: CommandRouter
+    private lateinit var callContactHandler: CallContactHandler
 
     private var wakeLock: PowerManager.WakeLock? =
         null //эта штука будет периодически пинать процессор, чтобы в спящем режиме он не погрузился в глубокий сон и все еще обрабатывал команды
@@ -109,7 +111,13 @@ class NexusListenService : Service() {
             }
         )
 
-        router = NexusCommands.createRouter(applicationContext, noteCreationSession)
+        callContactHandler = CallContactHandler(applicationContext)
+
+        router = NexusCommands.createRouter(
+            applicationContext,
+            noteCreationSession,
+            callContactHandler
+        )
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -271,17 +279,30 @@ class NexusListenService : Service() {
         override fun onCommand(text: String) {
             NexusState.set(NexusStatus.WakeDetected)
             NexusState.setCommand(text)
+            if (isCancelCommand(text) && cancelCurrentAction()) {
+                scheduleReset(1500)
+                return
+            }
             handleCommand(text)
             scheduleReset(1500)
         }
 
         override fun isConversationActive(): Boolean {
-            return conversationActive
+            return conversationActive || callContactHandler.isWaitingForClarification
         }
 
         override fun onConversationSpeech(text: String) {
             Log.d("Nexus", "Conversation speech: $text")
-            noteCreationSession.acceptSpeech(text)
+
+            if (isCancelCommand(text) && cancelCurrentAction()) {
+                return
+            }
+
+            if (conversationActive) {
+                noteCreationSession.acceptSpeech(text)
+            } else if (callContactHandler.isWaitingForClarification) {
+                handleCommand(text)
+            }
         }
     }
 
@@ -289,21 +310,24 @@ class NexusListenService : Service() {
     private fun handleCommand(text: String) {
         scope.launch {
             try {
-                val result = router.process(text)
+                val result = if (callContactHandler.isWaitingForClarification) {
+                    callContactHandler.handleClarification(text)
+                } else {
+                    router.process(text)
+                }
 
                 val msg = when (result) {
                     is CommandResult.Success -> result.message
                     is CommandResult.Failure -> result.message
                     is CommandResult.NeedsClarification -> result.question
                 }
+
                 if (!conversationActive) {
                     speakMessage(msg)
                 }
 
                 NexusState.setResult(msg)
-
                 Log.d("RESULT", "result: $msg")
-
 
             } catch (e: Exception) {
                 Log.e("Nexus Speech", "Ошибка обработки команды или озвучивания", e)
@@ -336,6 +360,53 @@ class NexusListenService : Service() {
         speechOutput?.release()
         scope.cancel()
         super.onDestroy()
+    }
+
+    private fun isCancelCommand(text: String): Boolean {
+        val normalized = text.trim()
+            .lowercase()
+            .replace('ё', 'е')
+            .trimEnd('.', '!', '?')
+
+        return normalized in setOf(
+            "отмена",
+            "отмени",
+            "отменить",
+            "не надо",
+            "закончить"
+        )
+    }
+
+    private fun cancelCurrentAction(): Boolean {
+        when (noteCreationSession.state) {
+            NoteCreationState.WAITING_FOR_TITLE,
+            NoteCreationState.WAITING_FOR_CONTENT -> {
+                noteCreationSession.cancel()
+                return true
+            }
+
+            NoteCreationState.SAVING -> {
+                val message = "Заметка уже сохраняется, отменить действие нельзя."
+                NexusState.setResult(message)
+                scope.launch { speakMessage(message) }
+                return true
+            }
+
+            NoteCreationState.IDLE -> Unit
+        }
+
+
+        if (callContactHandler.isWaitingForClarification) {
+            callContactHandler.cancelClarification()
+
+            val message = "Хорошо, звонок отменён."
+            NexusState.setResult(message)
+            scope.launch { speakMessage(message) }
+
+            return true
+        }
+
+        return false
     }
 
     private fun createChannel() {

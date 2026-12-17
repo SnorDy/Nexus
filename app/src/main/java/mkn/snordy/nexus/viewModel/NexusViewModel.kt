@@ -15,6 +15,10 @@ import mkn.snordy.nexus.NexusStatus
 import mkn.snordy.nexus.NexusUiState
 
 class NexusViewModel : ViewModel() {
+
+    val callPermissionRequest = NexusState.callPermissionRequest
+
+    val callPermissionResult = NexusState.callPermissionResult
     val uiState: StateFlow<NexusUiState> = NexusState.status
         .map { status ->
             when (status) {
@@ -39,5 +43,13 @@ class NexusViewModel : ViewModel() {
     fun stopService(context: Context) {
         val intent = Intent(context, NexusListenService::class.java)
         context.stopService(intent)
+    }
+
+    fun setCallPermissionResult(granted: Boolean) {
+        NexusState.setCallPermissionResult(granted)
+    }
+
+    fun clearCallPermissionRequest() {
+        NexusState.clearCallPermissionRequest()
     }
 }

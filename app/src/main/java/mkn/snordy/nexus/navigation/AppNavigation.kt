@@ -1,8 +1,10 @@
 package mkn.snordy.nexus.navigation
 
+import android.app.Activity
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -41,12 +43,14 @@ fun AppNavigation(
             onNotificationRouteHandled()
         }
     }
+    val context = LocalContext.current
 
     NavHost(
         modifier = modifier,
         navController = navController,
         startDestination = Screen.Main.route
     ) {
+
         composable(Screen.Main.route) {
             NexusMainScreen(
                 onNavigateToAuth = {
@@ -55,6 +59,7 @@ fun AppNavigation(
                     )
                 },
                 onNavigateToNote = { navController.navigate(Screen.Note.route) },
+                onExit =  {(context as? Activity)?.finish()},
                 authViewModel = authViewModel
             )
         }

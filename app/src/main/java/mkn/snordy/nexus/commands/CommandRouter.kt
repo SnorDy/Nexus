@@ -33,7 +33,8 @@ object NexusCommands {
 
     fun createRouter(
         context: Context,
-        noteCreationSession: NoteCreationSession
+        noteCreationSession: NoteCreationSession,
+        callContactHandler: CallContactHandler
     ): CommandRouter {
 
         val apps = AppRepository(context)
@@ -45,6 +46,7 @@ object NexusCommands {
             handlers = listOf(
                 OpenAppHandler(context, apps),
                 CreateNoteHandler(noteCreationSession),
+                callContactHandler,
             ),
         )
     }

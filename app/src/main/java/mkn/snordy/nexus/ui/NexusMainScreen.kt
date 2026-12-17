@@ -44,10 +44,12 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.rememberDrawerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -68,6 +70,7 @@ import mkn.snordy.nexus.viewModel.AuthViewModel
 fun NexusMainScreen(
     onNavigateToAuth: () -> Unit,
     onNavigateToNote: () -> Unit,
+    onExit: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: NexusViewModel = viewModel(),
     authViewModel: AuthViewModel
@@ -75,14 +78,23 @@ fun NexusMainScreen(
     val context = LocalContext.current
     val authState by authViewModel.authState.collectAsStateWithLifecycle()
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val callPermissionRequest by viewModel.callPermissionRequest.collectAsStateWithLifecycle()
 
-    if (!Settings.canDrawOverlays(context)) {
-        context.startActivity(
-            Intent(
-                Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
-                "package:${context.packageName}".toUri()
+    var overlaySettingsOpened by rememberSaveable {
+        mutableStateOf(false)
+    }
+
+    LaunchedEffect(Unit) {
+        if (!Settings.canDrawOverlays(context) && !overlaySettingsOpened) {
+            overlaySettingsOpened = true
+
+            context.startActivity(
+                Intent(
+                    Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                    "package:${context.packageName}".toUri()
+                )
             )
-        )
+        }
     }
 
     val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
@@ -98,6 +110,37 @@ fun NexusMainScreen(
 
         if (micGranted) {
             viewModel.startService(context)
+        }
+    }
+
+    val callPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestMultiplePermissions()
+    ) { permissions ->
+        val contactsGranted =
+            permissions[Manifest.permission.READ_CONTACTS] == true ||
+                    ContextCompat.checkSelfPermission(
+                        context,
+                        Manifest.permission.READ_CONTACTS
+                    ) == PackageManager.PERMISSION_GRANTED
+
+        val callGranted =
+            permissions[Manifest.permission.CALL_PHONE] == true ||
+                    ContextCompat.checkSelfPermission(
+                        context,
+                        Manifest.permission.CALL_PHONE
+                    ) == PackageManager.PERMISSION_GRANTED
+
+        viewModel.setCallPermissionResult(contactsGranted && callGranted)
+    }
+
+    LaunchedEffect(callPermissionRequest) {
+        if (callPermissionRequest != null) {
+            callPermissionLauncher.launch(
+                arrayOf(
+                    Manifest.permission.READ_CONTACTS,
+                    Manifest.permission.CALL_PHONE
+                )
+            )
         }
     }
     val checkPermissionsAndStart = {
@@ -207,7 +250,7 @@ fun NexusMainScreen(
                     icon = { Icon(Icons.Default.Logout, contentDescription = null) },
                     selected = false,
                     onClick = {
-                        scope.launch { drawerState.close() }
+                        onExit()
                     },
                     modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding)
                 )
