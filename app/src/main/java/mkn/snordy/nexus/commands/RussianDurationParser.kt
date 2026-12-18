@@ -19,8 +19,8 @@ object RussianDurationParser {
                 index < words.size &&
                 words[index] !in listOf(
                     "час", "часа", "часов",
-                    "минута", "минуты", "минут",
-                    "секунда", "секунды", "секунд"
+                    "минута", "минуты", "минут","минуту",
+                    "секунда", "секунды", "секунд","секунду"
                 )
             ) {
                 numberWords.add(words[index])
@@ -37,11 +37,11 @@ object RussianDurationParser {
                     totalSeconds += number * 3600
                 }
 
-                "минута", "минуты", "минут" -> {
+                "минута", "минуты", "минут", "минуту" -> {
                     totalSeconds += number * 60
                 }
 
-                "секунда", "секунды", "секунд" -> {
+                "секунда", "секунды", "секунд", "секунду" -> {
                     totalSeconds += number
                 }
 
