@@ -3,8 +3,6 @@ package mkn.snordy.nexus.ui
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
-import android.net.Uri
-import android.os.Build
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -15,10 +13,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.Login
-import androidx.compose.material.icons.automirrored.filled.Logout
+import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Login
 import androidx.compose.material.icons.filled.Logout
 import androidx.compose.material.icons.filled.Menu
@@ -38,8 +34,6 @@ import androidx.compose.material3.ModalNavigationDrawer
 import androidx.compose.material3.NavigationDrawerItem
 import androidx.compose.material3.NavigationDrawerItemDefaults
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SegmentedButtonDefaults.Icon
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.rememberDrawerState
@@ -47,7 +41,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -55,7 +48,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -64,12 +56,24 @@ import mkn.snordy.nexus.viewModel.NexusViewModel
 import androidx.core.net.toUri
 import mkn.snordy.nexus.viewModel.AuthState
 import mkn.snordy.nexus.viewModel.AuthViewModel
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.ui.graphics.Color
+import androidx.compose.material3.TopAppBarDefaults
+import mkn.snordy.nexus.ui.components.NexusButton
+import mkn.snordy.nexus.ui.components.NexusCard
+import mkn.snordy.nexus.ui.theme.NexusBackground
+import mkn.snordy.nexus.ui.theme.NexusGradients
+import mkn.snordy.nexus.ui.theme.NexusSurface
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun NexusMainScreen(
     onNavigateToAuth: () -> Unit,
     onNavigateToNote: () -> Unit,
+    onNavigateToFunctions: () -> Unit,
     onExit: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: NexusViewModel = viewModel(),
@@ -157,16 +161,35 @@ fun NexusMainScreen(
             permissionLauncher.launch(permissionsToRequest.toTypedArray())
         }
     }
+
+    val drawerItemColors = NavigationDrawerItemDefaults.colors(
+        unselectedContainerColor = Color.Transparent,
+        selectedContainerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f),
+
+        unselectedIconColor = MaterialTheme.colorScheme.primary,
+        selectedIconColor = MaterialTheme.colorScheme.primary,
+
+        unselectedTextColor = MaterialTheme.colorScheme.onSurface,
+        selectedTextColor = MaterialTheme.colorScheme.primary
+    )
     ModalNavigationDrawer(
         drawerState = drawerState,
         drawerContent = {
-
-            ModalDrawerSheet(modifier = Modifier.width(240.dp)) {
+            ModalDrawerSheet(
+                modifier = Modifier.width(280.dp),
+                drawerContainerColor = NexusSurface,
+                drawerContentColor = MaterialTheme.colorScheme.onSurface
+            ) {
 
                 Text(
-                    "Меню",
-                    modifier = Modifier.padding(16.dp),
-                    style = MaterialTheme.typography.titleLarge
+                    text = "NEXUS",
+                    modifier = Modifier.padding(
+                        start = 20.dp,
+                        top = 0.dp,
+                        bottom = 20.dp
+                    ),
+                    style = MaterialTheme.typography.headlineMedium,
+                    color = MaterialTheme.colorScheme.primary
                 )
                 HorizontalDivider()
 
@@ -180,6 +203,7 @@ fun NexusMainScreen(
                         )
 
                         NavigationDrawerItem(
+                            colors = drawerItemColors,
                             label = { Text("Выйти из аккаунта") },
                             icon = {
                                 Icon(Icons.Default.Logout, contentDescription = null)
@@ -199,6 +223,7 @@ fun NexusMainScreen(
 
                     AuthState.Idle -> {
                         NavigationDrawerItem(
+                            colors = drawerItemColors,
                             label = { Text("Войти в аккаунт") },
                             icon = {
                                 Icon(Icons.Default.Login, contentDescription = null)
@@ -223,6 +248,7 @@ fun NexusMainScreen(
                 }
 
                 NavigationDrawerItem(
+                    colors = drawerItemColors,
                     label = { Text("Заметки") },
                     icon = { Icon(Icons.Default.Note, contentDescription = null) },
                     selected = false,
@@ -231,21 +257,29 @@ fun NexusMainScreen(
                     },
                     modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding)
                 )
-
-
                 NavigationDrawerItem(
-                    label = { Text("Настройки") },
-                    icon = { Icon(Icons.Default.Settings, contentDescription = null) },
+                    colors = drawerItemColors,
+                    label = { Text("Возможности Nexus") },
+                    icon = {
+                        Icon(
+                            Icons.Default.Info,
+                            contentDescription = null
+                        )
+                    },
                     selected = false,
                     onClick = {
-                        scope.launch { drawerState.close() }
+                        scope.launch {
+                            drawerState.close()
+                            onNavigateToFunctions()
+                        }
                     },
-                    modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding)
+                    modifier = Modifier.padding(
+                        NavigationDrawerItemDefaults.ItemPadding
+                    )
                 )
 
-                HorizontalDivider()
-
                 NavigationDrawerItem(
+                    colors = drawerItemColors,
                     label = { Text("Выйти") },
                     icon = { Icon(Icons.Default.Logout, contentDescription = null) },
                     selected = false,
@@ -258,19 +292,37 @@ fun NexusMainScreen(
         }
     ) {
         Scaffold(
+            containerColor = NexusBackground,
             topBar = {
                 TopAppBar(
-                    title = { Text("Nexus") },
+                    windowInsets = WindowInsets(0, 0, 0, 0),
+                    title = {
+                        Text(
+                            text = "Nexus",
+                            style = MaterialTheme.typography.titleLarge
+                        )
+                    },
                     navigationIcon = {
-                        IconButton(onClick = {
-                            scope.launch { drawerState.open() }
-                        }) {
-                            Icon(Icons.Default.Menu, contentDescription = "Меню")
+                        IconButton(
+                            onClick = {
+                                scope.launch { drawerState.open() }
+                            }
+                        ) {
+                            Icon(
+                                Icons.Default.Menu,
+                                contentDescription = "Меню",
+                                tint = MaterialTheme.colorScheme.primary
+                            )
                         }
-                    }
+                    },
+                    colors = TopAppBarDefaults.topAppBarColors(
+                        containerColor = Color.Transparent,
+                        titleContentColor = MaterialTheme.colorScheme.onBackground
+                    )
                 )
             }
         ) { innerPadding ->
+
             Column(
                 modifier = modifier
                     .fillMaxSize()
@@ -278,45 +330,82 @@ fun NexusMainScreen(
                 verticalArrangement = Arrangement.Center,
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-
-                when {
-                    uiState.isStopped -> {
-                        Button(onClick = checkPermissionsAndStart) {
-                            Text("Запустить Nexus")
-                        }
-                    }
-
-                    uiState.isLoading -> {
-                        CircularProgressIndicator()
-                        Spacer(modifier = Modifier.height(16.dp))
-                        Text("Загрузка нейросетей...")
-                    }
-
-                    uiState.error != null -> {
+                NexusCard(
+                    modifier = Modifier.padding(horizontal = 24.dp)
+                ) {
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(16.dp)
+                    ) {
                         Text(
-                            text = "Error: ${uiState.error}",
-                            color = MaterialTheme.colorScheme.error
+                            text = "NEXUS",
+                            style = MaterialTheme.typography.headlineLarge,
+                            color = MaterialTheme.colorScheme.primary
                         )
-                        Button(onClick = { viewModel.stopService(context) }) {
-                            Text("Restart")
-                        }
-                    }
 
-                    uiState.isListening -> {
-                        Text(
-                            text = if (uiState.isExecuting) "Nexus выполняет..." else "Nexus слушает...",
-                            style = MaterialTheme.typography.headlineSmall
-                        )
-                        Spacer(modifier = Modifier.height(16.dp))
-                        Button(
-                            onClick = { viewModel.stopService(context) },
-                            colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
-                        ) {
-                            Text("Остановить")
+                        when {
+                            uiState.isStopped -> {
+                                Text(
+                                    text = "Nexus готов к запуску",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+
+                                NexusButton(
+                                    text = "Запустить",
+                                    onClick = checkPermissionsAndStart
+                                )
+                            }
+
+                            uiState.isLoading -> {
+                                CircularProgressIndicator(
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+
+                                Text(
+                                    text = "Загрузка нейросетей...",
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                            }
+
+                            uiState.error != null -> {
+                                Text(
+                                    text = "Ошибка: ${uiState.error}",
+                                    color = MaterialTheme.colorScheme.error
+                                )
+
+                                NexusButton(
+                                    text = "Перезапустить",
+                                    onClick = {
+                                        viewModel.stopService(context)
+                                    }
+                                )
+                            }
+
+                            uiState.isListening -> {
+                                Text(
+                                    text = if (uiState.isExecuting) {
+                                        "Nexus выполняет команду..."
+                                    } else {
+                                        "Nexus слушает..."
+                                    },
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+
+                                NexusButton(
+                                    text = "Остановить",
+                                    onClick = {
+                                        viewModel.stopService(context)
+                                    }
+                                )
+                            }
                         }
                     }
                 }
             }
+
         }
     }
 }

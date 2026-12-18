@@ -47,6 +47,10 @@ object NexusCommands {
                 OpenAppHandler(context, apps),
                 CreateNoteHandler(noteCreationSession),
                 callContactHandler,
+                SetAlarmHandler(context),
+                GetTimeHandler(),
+                SetTimerHandler(context),
+                ShowFunctionHandler()
             ),
         )
     }

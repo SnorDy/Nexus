@@ -20,6 +20,34 @@ class RuleBasedIntentParser : IntentParser {
             ),
             slotNames = listOf("contact")
         ),
+        Rule(
+            intent = "show_capabilities",
+            regex = Regex(
+                "^(?:пожалуйста\\s+)?(?:что\\s+ты\\s+умеешь|что\\s+умеет\\s+нексус|какие\\s+у\\s+тебя\\s+возможности)$"
+            ),
+            slotNames = emptyList()
+        ),
+        Rule(
+            intent = "get_time",
+            regex = Regex(
+                "^(?:пожалуйста\\s+)?(?:сколько\\s+времени|который\\s+час|сколько\\s+сейчас\\s+времени|сколько\\s+время)$"
+            ),
+            slotNames = emptyList()
+        ),
+        Rule(
+            intent = "set_alarm",
+            regex = Regex(
+                "^(?:пожалуйста\\s+)?(?:поставь|установи|создай)\\s+будильник\\s+на\\s+(.+)$"
+            ),
+            slotNames = listOf("time")
+        ),
+        Rule(
+            intent = "set_timer",
+            regex = Regex(
+                "^(?:пожалуйста\\s+)?(?:поставь|установи|запусти)\\s+таймер\\s+на\\s+(.+)$"
+            ),
+            slotNames = listOf("duration")
+        ),
 
         // "открой ютуб", "запусти приложение телеграм", "пожалуйста открой камеру"
         Rule(

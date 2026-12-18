@@ -12,6 +12,7 @@ import androidx.navigation.compose.dialog
 import androidx.navigation.compose.rememberNavController
 import mkn.snordy.nexus.ui.AuthScreen
 import mkn.snordy.nexus.ui.NexusMainScreen
+import mkn.snordy.nexus.ui.functionscreen.FunctionsScreen
 import mkn.snordy.nexus.ui.notescreen.NoteScreen
 import mkn.snordy.nexus.viewModel.AuthViewModel
 
@@ -20,6 +21,7 @@ sealed class Screen(val route: String) {
     data object Main : Screen("main")
     data object Auth : Screen("auth")
     data object Note : Screen("note")
+    data object Functions: Screen("functions")
 }
 
 @Composable
@@ -60,7 +62,8 @@ fun AppNavigation(
                 },
                 onNavigateToNote = { navController.navigate(Screen.Note.route) },
                 onExit =  {(context as? Activity)?.finish()},
-                authViewModel = authViewModel
+                authViewModel = authViewModel,
+                onNavigateToFunctions = {navController.navigate(Screen.Functions.route)}
             )
         }
         dialog(Screen.Auth.route) {
@@ -70,6 +73,7 @@ fun AppNavigation(
             )
         }
         composable(Screen.Note.route) { NoteScreen(onBack = { navController.popBackStack() }) }
+        composable(Screen.Functions.route) { FunctionsScreen(onBack = { navController.popBackStack() }) }
     }
 
 
