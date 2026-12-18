@@ -74,7 +74,6 @@ fun NexusMainScreen(
     onNavigateToAuth: () -> Unit,
     onNavigateToNote: () -> Unit,
     onNavigateToFunctions: () -> Unit,
-    onExit: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: NexusViewModel = viewModel(),
     authViewModel: AuthViewModel
@@ -135,7 +134,8 @@ fun NexusMainScreen(
     LaunchedEffect(Unit) {
         val permissions = arrayOf(
             Manifest.permission.READ_CONTACTS,
-            Manifest.permission.CALL_PHONE
+            Manifest.permission.CALL_PHONE,
+            Manifest.permission.POST_NOTIFICATIONS
         )
 
         val allGranted = permissions.all {
@@ -161,7 +161,6 @@ fun NexusMainScreen(
 
     val checkPermissionsAndStart = {
         val permissionsToRequest = mutableListOf(Manifest.permission.RECORD_AUDIO)
-        permissionsToRequest.add(Manifest.permission.POST_NOTIFICATIONS)
 
         val allGranted = permissionsToRequest.all {
             ContextCompat.checkSelfPermission(context, it) == PackageManager.PERMISSION_GRANTED
@@ -290,16 +289,6 @@ fun NexusMainScreen(
                     )
                 )
 
-                NavigationDrawerItem(
-                    colors = drawerItemColors,
-                    label = { Text("Выйти") },
-                    icon = { Icon(Icons.Default.Logout, contentDescription = null) },
-                    selected = false,
-                    onClick = {
-                        onExit()
-                    },
-                    modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding)
-                )
             }
         }
     ) {

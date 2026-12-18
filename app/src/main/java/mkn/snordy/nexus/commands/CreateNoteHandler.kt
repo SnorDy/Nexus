@@ -1,7 +1,7 @@
 package mkn.snordy.nexus.commands
 
-
 import NoteCreationSession
+
 
 class CreateNoteHandler(
     private val session: NoteCreationSession

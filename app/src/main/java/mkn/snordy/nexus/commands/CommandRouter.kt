@@ -5,6 +5,7 @@ import android.content.Context
 import android.util.Log
 import kotlinx.coroutines.CancellationException
 
+
 class CommandRouter(
     private val parsers: List<IntentParser>,
     handlers: List<CommandHandler>,

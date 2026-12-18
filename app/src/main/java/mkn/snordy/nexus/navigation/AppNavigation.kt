@@ -45,7 +45,6 @@ fun AppNavigation(
             onNotificationRouteHandled()
         }
     }
-    val context = LocalContext.current
 
     NavHost(
         modifier = modifier,
@@ -61,7 +60,6 @@ fun AppNavigation(
                     )
                 },
                 onNavigateToNote = { navController.navigate(Screen.Note.route) },
-                onExit =  {(context as? Activity)?.finish()},
                 authViewModel = authViewModel,
                 onNavigateToFunctions = {navController.navigate(Screen.Functions.route)}
             )

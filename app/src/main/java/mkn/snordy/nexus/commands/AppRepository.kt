@@ -8,6 +8,7 @@ import android.os.SystemClock
 import android.util.Log
 import mkn.snordy.nexus.WakeWordMatcher.lev
 
+
 data class AppInfo(val label: String, val packageName: String)
 
 class AppRepository(private val context: Context) {

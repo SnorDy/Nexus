@@ -36,7 +36,9 @@ import mkn.snordy.nexus.commands.CallContactHandler
 import mkn.snordy.nexus.commands.CommandResult
 import mkn.snordy.nexus.commands.CommandRouter
 import mkn.snordy.nexus.commands.NexusCommands
+
 import mkn.snordy.nexus.data.notes.DatabaseProvider
+
 import mkn.snordy.nexus.data.notes.NoteRepository
 
 

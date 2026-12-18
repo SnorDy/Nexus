@@ -17,6 +17,7 @@ import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.launch
 
+
 interface NexusListener {
     fun onWakeOnly()                    // слово сказано, команды в этой же фразе нет
     fun onCommand(text: String)         // готовая команда
