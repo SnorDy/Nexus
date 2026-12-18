@@ -8,10 +8,10 @@ class RuleBasedIntentParser : IntentParser {
         Rule(
             intent = "create_note",
             regex = Regex(
-                "^(?:пожалуйста\\s+)?(?:создай|создать|запиши|напиши|записать|добавь|добавить)\\s+(?:мне\\s+)?заметку$|" +
+                "^(?:пожалуйста\\s+)?(?:создай|создать|сделай|сделать|запиши|напиши|записать|добавь|добавить)\\s+(?:мне\\s+)?заметку$|" +
                         "^(?:сохрани|сохранить)\\s+(?:мне\\s+)?мысль$"
             ),
-            slotNames = emptyList(),
+            slotNames = emptyList()
         ),
         Rule(
             intent = "call_contact",

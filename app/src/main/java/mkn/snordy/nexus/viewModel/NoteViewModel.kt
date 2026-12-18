@@ -31,6 +31,7 @@ class NoteViewModel(
     fun addNote(title: String, content: String) {
         viewModelScope.launch {
             repository.addNote(title, content)
+            syncAndNotify()
         }
     }
 
@@ -45,16 +46,6 @@ class NoteViewModel(
         }
     }
 
-    fun deleteNoteById(noteId: Int) {
-        viewModelScope.launch {
-            try {
-                repository.deleteNoteById(noteId)
-                syncAndNotify()
-            } catch (e: Exception) {
-                Log.e("NexusSync", "Ошибка удаления или синхронизации заметки", e)
-            }
-        }
-    }
 
     private suspend fun syncAndNotify() {
         val userId = supabase.auth.currentSessionOrNull()

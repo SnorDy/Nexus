@@ -82,23 +82,9 @@ fun NexusMainScreen(
     val context = LocalContext.current
     val authState by authViewModel.authState.collectAsStateWithLifecycle()
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-    val callPermissionRequest by viewModel.callPermissionRequest.collectAsStateWithLifecycle()
 
     var overlaySettingsOpened by rememberSaveable {
         mutableStateOf(false)
-    }
-
-    LaunchedEffect(Unit) {
-        if (!Settings.canDrawOverlays(context) && !overlaySettingsOpened) {
-            overlaySettingsOpened = true
-
-            context.startActivity(
-                Intent(
-                    Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
-                    "package:${context.packageName}".toUri()
-                )
-            )
-        }
     }
 
     val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
@@ -135,18 +121,44 @@ fun NexusMainScreen(
                     ) == PackageManager.PERMISSION_GRANTED
 
         viewModel.setCallPermissionResult(contactsGranted && callGranted)
-    }
+        if (!Settings.canDrawOverlays(context) && !overlaySettingsOpened) {
+            overlaySettingsOpened = true
 
-    LaunchedEffect(callPermissionRequest) {
-        if (callPermissionRequest != null) {
-            callPermissionLauncher.launch(
-                arrayOf(
-                    Manifest.permission.READ_CONTACTS,
-                    Manifest.permission.CALL_PHONE
+            context.startActivity(
+                Intent(
+                    Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                    "package:${context.packageName}".toUri()
                 )
             )
         }
     }
+    LaunchedEffect(Unit) {
+        val permissions = arrayOf(
+            Manifest.permission.READ_CONTACTS,
+            Manifest.permission.CALL_PHONE
+        )
+
+        val allGranted = permissions.all {
+            ContextCompat.checkSelfPermission(
+                context,
+                it
+            ) == PackageManager.PERMISSION_GRANTED
+        }
+
+        if (!allGranted) {
+            callPermissionLauncher.launch(permissions)
+        } else if (!Settings.canDrawOverlays(context) && !overlaySettingsOpened) {
+            overlaySettingsOpened = true
+
+            context.startActivity(
+                Intent(
+                    Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                    "package:${context.packageName}".toUri()
+                )
+            )
+        }
+    }
+
     val checkPermissionsAndStart = {
         val permissionsToRequest = mutableListOf(Manifest.permission.RECORD_AUDIO)
         permissionsToRequest.add(Manifest.permission.POST_NOTIFICATIONS)
