@@ -12,11 +12,22 @@ class GetTimeHandler : CommandHandler {
         val hour = time.hour
         val minute = time.minute
 
+        val hourText = when {
+            hour == 0  -> "часов"
+            hour % 10 == 1 && hour % 100 != 11 -> "час"
+            hour % 10 in 2..4 && hour % 100 !in 12..14 || hour == 24 -> "часа"
+            else -> "часов"
+        }
+
+        val minuteText = when {
+            minute % 10 == 1 && minute % 100 != 11 -> "минута"
+            minute % 10 in 2..4 && minute % 100 !in 12..14 -> "минуты"
+            else -> "минут"
+        }
+
         val message = when {
-            minute == 0 -> "Сейчас $hour часов ровно."
-            minute == 1 -> "Сейчас $hour час $minute минута."
-            minute in 2..4 -> "Сейчас $hour часа $minute минуты."
-            else -> "Сейчас $hour часов $minute минут."
+            minute == 0 -> "Сейчас $hour $hourText ровно."
+            else -> "Сейчас $hour $hourText $minute $minuteText."
         }
 
         return CommandResult.Success(message)
