@@ -58,8 +58,11 @@ import mkn.snordy.nexus.viewModel.AuthState
 import mkn.snordy.nexus.viewModel.AuthViewModel
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.filled.AccountCircle
 import androidx.compose.ui.graphics.Color
 import androidx.compose.material3.TopAppBarDefaults
 import mkn.snordy.nexus.ui.components.NexusButton
@@ -202,15 +205,37 @@ fun NexusMainScreen(
                     style = MaterialTheme.typography.headlineMedium,
                     color = MaterialTheme.colorScheme.primary
                 )
-                HorizontalDivider()
+
 
                 when (val state = authState) {
 
                     is AuthState.Success -> {
-                        Text(
-                            text = state.email ?: state.userName,
-                            modifier = Modifier.padding(16.dp),
-                            style = MaterialTheme.typography.titleSmall
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(
+                                    horizontal = 16.dp,
+                                    vertical = 12.dp
+                                ),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.AccountCircle,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier
+                                    .padding(end = 12.dp)
+                                    .size(24.dp)
+                            )
+
+                            Text(
+                                text = state.userName,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                style = MaterialTheme.typography.labelLarge
+                            )
+                        }
+                        HorizontalDivider(
+                            color = MaterialTheme.colorScheme.primary.copy(alpha = 0.5f)
                         )
 
                         NavigationDrawerItem(
@@ -233,6 +258,9 @@ fun NexusMainScreen(
                     }
 
                     AuthState.Idle -> {
+                        HorizontalDivider(
+                            color = MaterialTheme.colorScheme.primary.copy(alpha = 0.5f)
+                        )
                         NavigationDrawerItem(
                             colors = drawerItemColors,
                             label = { Text("Войти в аккаунт") },

@@ -130,6 +130,17 @@ fun FunctionsScreen(
 
             item {
                 FunctionCard(
+                    title = "Аккаунт и синхронизация",
+                    description = "Создай аккаунт Nexus, чтобы синхронизировать свои заметки и получать к ним доступ с разных устройств.",
+                    examples = listOf(
+                        "Синхронизация заметок между устройствами",
+                        "Хранение заметок в привязке к аккаунту",
+                    )
+                )
+            }
+
+            item {
+                FunctionCard(
                     title = "Помощь",
                     description = "Nexus может рассказать о своих возможностях.",
                     examples = listOf(
