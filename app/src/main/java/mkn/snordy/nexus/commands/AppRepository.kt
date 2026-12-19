@@ -52,6 +52,7 @@ class AppRepository(private val context: Context) {
         val hits = ArrayList<AppInfo>()
         for (e in entries) {
             val s = e.keys.minOf { score(q, it) }
+
             if (s == NO_MATCH) continue
             if (s < best) { best = s; hits.clear(); hits.add(e.app) }
             else if (s == best) hits.add(e.app)
@@ -63,7 +64,7 @@ class AppRepository(private val context: Context) {
         if (q == key) return 0
         if (minOf(q.length, key.length) >= 3 && (key.startsWith(q) || q.startsWith(key))) return 1
         val d = lev(q, key)
-        val limit = maxOf(1, key.length / 4)
+        val limit = 1
         return if (d <= limit) 1 + d else NO_MATCH
     }
 

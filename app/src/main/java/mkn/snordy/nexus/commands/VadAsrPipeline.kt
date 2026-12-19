@@ -16,15 +16,14 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.launch
+import kotlin.coroutines.cancellation.CancellationException
 
 
 interface NexusListener {
     fun onWakeOnly()                    // слово сказано, команды в этой же фразе нет
     fun onCommand(text: String)         // готовая команда
 
-
     fun isConversationActive(): Boolean // проверяем, ожидает ли Nexus продолжение диалога.
-
 
     fun onConversationSpeech(text: String)// передаём распознанную фразу в активный диалог.
 }
@@ -39,6 +38,9 @@ class VadAsrPipeline(
         const val FRAME = 512                 // 32 мс при 16 кГц
         private const val SR = 16000
         private const val COMMAND_WINDOW_MS = 5000L
+
+        private const val MAX_DECODE_SAMPLES = 10 * SR
+        private const val MIN_DECODE_SAMPLES = (0.3f * SR).toInt()
     }
 
     private val vad = Vad(
@@ -74,15 +76,34 @@ class VadAsrPipeline(
         )
     )
 
+    /**
+     * Защита от главной причины краша: asr.release() во время asr.decode().
+     * Распознавание и освобождение модели берут один и тот же замок, поэтому
+     * release() дожидается окончания текущего decode(), а после close() decode уже не стартует.
+     */
+    private val asrLock = Any()
+
+    @Volatile
+    private var closed = false
+
     private val segments =
         Channel<FloatArray>(capacity = 4, onBufferOverflow = BufferOverflow.DROP_OLDEST)
     private var commandWindowUntil = 0L
 
     private val worker = scope.launch(Dispatchers.Default) {
-        for (seg in segments) handle(seg)
+        for (seg in segments) {
+            try {
+                handle(seg)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Throwable) {
+                Log.e("Nexus ASR", "Ошибка обработки аудиофрагмента", e)
+            }
+        }
     }
 
     fun feed(pcm: ShortArray) {
+        if (closed) return
         val f = FloatArray(pcm.size) { pcm[it] / 32768f }
         vad.acceptWaveform(f)
         while (!vad.empty()) {
@@ -94,6 +115,8 @@ class VadAsrPipeline(
 
     private fun handle(samples: FloatArray) {
         if (samples.size < SR * 0.4) return
+
+        Log.d("Nexus", "segment: %.1f s".format(samples.size / SR.toFloat()))
 
         val text = transcribe(samples).trim()
         if (text.isEmpty()) return
@@ -125,16 +148,41 @@ class VadAsrPipeline(
     }
 
     private fun transcribe(samples: FloatArray): String {
-        val s = asr.createStream()
-        s.acceptWaveform(samples, SR)
-        asr.decode(s)
-        val text = asr.getResult(s).text
-        s.release()
-        return text
+        val parts = ArrayList<String>()
+        var start = 0
+        while (start < samples.size && !closed) {
+            val end = minOf(start + MAX_DECODE_SAMPLES, samples.size)
+            if (end - start < MIN_DECODE_SAMPLES) break      // слишком короткий хвост
+            val chunk = if (start == 0 && end == samples.size) samples
+            else samples.copyOfRange(start, end)
+            val t = decodeChunk(chunk).trim()
+            if (t.isNotEmpty()) parts += t
+            start = end
+        }
+        return parts.joinToString(" ")
     }
 
+    private fun decodeChunk(chunk: FloatArray): String =
+        synchronized(asrLock) {
+            if (closed) {
+                ""
+            } else {
+                val s = asr.createStream()
+                try {
+                    s.acceptWaveform(chunk, SR)
+                    asr.decode(s)
+                    asr.getResult(s).text
+                } finally {
+                    s.release()
+                }
+            }
+        }
+
     override fun close() {
-        worker.cancel(); segments.close()
-        vad.release(); asr.release()
+        closed = true
+        worker.cancel()
+        segments.close()
+        synchronized(asrLock) { asr.release() }
+        vad.release()
     }
 }

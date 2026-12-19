@@ -12,9 +12,14 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
 import android.media.AudioFormat
+import android.media.AudioManager
 import android.media.AudioRecord
+import android.media.AudioRecordingConfiguration
 import android.media.MediaRecorder
+import android.os.Build
+import android.os.Handler
 import android.os.IBinder
+import android.os.Looper
 import android.os.PowerManager
 import android.os.Process
 import android.util.Log
@@ -243,8 +248,49 @@ class NexusListenService : Service() {
 
         val buf = ShortArray(frame)
         var frames = 0
+
+        val audioManager = getSystemService(AudioManager::class.java)
+        var recordingCallback: AudioManager.AudioRecordingCallback? = null
         try {
             record.startRecording()
+
+            Log.d(
+                TAG,
+                "AudioRecord started: " +
+                        "session=${record.audioSessionId}, " +
+                        "recordingState=${record.recordingState}, " +
+                        "audioMode=${audioManager.mode}, " +
+                        "micMute=${audioManager.isMicrophoneMute}"
+            )
+
+            val callback = object : AudioManager.AudioRecordingCallback() {
+                override fun onRecordingConfigChanged(
+                    configs: List<AudioRecordingConfiguration>
+                ) {
+                    val config = configs.firstOrNull {
+                        it.clientAudioSessionId == record.audioSessionId
+                    }
+
+                    if (config != null) {
+                        Log.w(
+                            TAG,
+                            "Audio recording config: " +
+                                    "session=${config.clientAudioSessionId}, " +
+                                    "silenced=${config.isClientSilenced}"
+                        )
+                    } else {
+                        Log.w(TAG, "Audio recording config: Nexus session not found")
+                    }
+                }
+            }
+
+            recordingCallback = callback
+
+            audioManager.registerAudioRecordingCallback(
+                callback,
+                Handler(Looper.getMainLooper())
+            )
+
             NexusState.set(NexusStatus.Listening)
 
             val ctx = currentCoroutineContext()
@@ -256,6 +302,18 @@ class NexusListenService : Service() {
                     read += n
                 }
                 if (read < frame) break
+
+                if (frames % 50 == 0) {
+                    val maxVolume = buf.maxOf { kotlin.math.abs(it.toInt()) }
+                    val averageVolume = buf.sumOf {
+                        kotlin.math.abs(it.toInt())
+                    } / buf.size
+
+                    Log.i(
+                        TAG,
+                        "MIC LEVEL: max=$maxVolume, average=$averageVolume"
+                    )
+                }
                 if (!isSpeaking) {
                     pipeline.feed(buf)
                 }
@@ -264,6 +322,12 @@ class NexusListenService : Service() {
         } catch (e: Exception) {
             Log.e(TAG, "record loop error", e)
         } finally {
+            recordingCallback?.let {
+                runCatching {
+                    audioManager.unregisterAudioRecordingCallback(it)
+                }
+            }
+
             runCatching { record.stop() }
             record.release()
         }

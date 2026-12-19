@@ -2,7 +2,23 @@ package mkn.snordy.nexus
 
 object WakeWordMatcher {
     private const val WAKE = "нексус"
-    private val ALIASES = setOf("нексос","наиксус", "нексус", "некзус", "наксус", "нексас","на иксус", "иисус", "иксус", "аксус")
+    private val ALIASES = setOf(
+        "нексос",
+        "наиксус",
+        "сус",
+        "соксус",
+        "ксус",
+        "нексус",
+        "некзус",
+        "наксус",
+        "нексас",
+        "на иксус",
+        "иисус",
+        "иксус",
+        "аксус",
+        "на иксу",
+        "иксу"
+    )
     private val BLOCK = setOf("лексус")
 
     private fun norm(s: String) = s.lowercase().replace('ё', 'е').replace('э', 'е')

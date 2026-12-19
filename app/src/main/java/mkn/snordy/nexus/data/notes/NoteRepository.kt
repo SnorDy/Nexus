@@ -35,27 +35,9 @@ class NoteRepository(
         )
     }
 
-    suspend fun deleteNoteById(noteId: Int) {
-        noteDao.softDeleteNote(
-            noteId = noteId,
-            updatedAt = System.currentTimeMillis()
-        )
-    }
-
-    suspend fun deleteAllNotes() {
-        noteDao.deleteAllNotes()
-    }
 
     suspend fun getUnsyncedNotes(): List<NoteEntity> {
         return noteDao.getUnsyncedNotes()
-    }
-
-    suspend fun getUnsyncedDeletedNotes(): List<NoteEntity> {
-        return noteDao.getUnsyncedDeletedNotes()
-    }
-
-    suspend fun saveCloudNotes(notes: List<NoteEntity>) {
-        noteDao.insertNotes(notes)
     }
 
     suspend fun markAsSynced(syncId: String) {
